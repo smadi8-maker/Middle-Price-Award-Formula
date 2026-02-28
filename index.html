@@ -1,0 +1,654 @@
+<!--
+Algorithm: Middle Price Tender Awarding Formula (Jordan Government Tenders Department)
+
+Developed by: Eng. Amani Ismail Al-Smadi
+Civil Engineer – Government Tenders Department (GTD)
+Master’s Student, Engineering Project Management / Operations Research Track
+Isra University – Jordan
+
+Description:
+This web-based tool implements the “Middle Price Formula” used by the 
+Government Tenders Department (GTD) for evaluating and awarding consultancy 
+tenders based on the official instructions (Articles 2–7). 
+
+The algorithm includes:
+- Middle price identification
+- ±30% competitive range filtering
+- Mean price calculation for remaining bids
+- 10% lower-than-mean filtering (with strict exclusion of the mean price itself,
+  as clarified in Article 6)
+- Final fallback to “lowest price outside the 10% range” in accordance with the 
+  second part of Article 5, even if the price was previously excluded
+
+This algorithm is part of the research conducted by Eng. Amani Al-Smadi 
+on AI-based decision-support tools for enhancing transparency and integrity 
+in public procurement.
+
+Year: 2025
+-->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>نظام المعادلة الوسطية للإحالة</title>
+
+  <!--
+    Middle Award Formula Web Tool
+    Developed by: Eng. Amani Ismail Al-Smadi
+    Civil Engineer – Government Tenders Department (GTD)
+    Master’s Student, Engineering Project Management / Operations Research, Isra University
+    Year: 2025
+  -->
+
+  <style>
+    body {
+      font-family: "Tahoma", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #f5f6fa;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background: #273c75;
+      color: #fff;
+      padding: 16px 24px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      opacity: 0.9;
+    }
+
+    main {
+      max-width: 1050px;
+      margin: 24px auto 40px;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 16px 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      margin-top: 0;
+      font-size: 18px;
+      color: #2d3436;
+    }
+
+    .card small {
+      color: #636e72;
+      font-size: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    th {
+      background-color: #f1f2f6;
+      font-weight: 600;
+    }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid #dcdde1;
+      font-size: 13px;
+      font-weight: bold; /* أسماء الشركات والأسعار في الإدخال 13 وبولد */
+    }
+
+    input[type="number"] {
+      text-align: left;
+      direction: ltr;
+    }
+
+    .btn-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border-radius: 6px;
+      border: none;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background-color: #273c75;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background-color: #dcdde1;
+      color: #2d3436;
+    }
+
+    .btn-danger {
+      background-color: #e84118;
+      color: #fff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #dcdde1;
+      margin-right: 4px;
+    }
+
+    .badge-green {
+      background: #2ecc71;
+      color: #fff;
+    }
+
+    .badge-red {
+      background: #e84118;
+      color: #fff;
+    }
+
+    .result-section h2 {
+      margin-bottom: 8px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .result-box {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      border: 1px solid #ecf0f1;
+    }
+
+    .result-box strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .highlight {
+      background: #eafaf1;
+      border-color: #2ecc71 !important;
+    }
+
+    .alert {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #ffeaa7;
+      border: 1px solid #e1b12c;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: #7f8c8d;
+      margin-bottom: 20px;
+      margin-top: 10px;
+    }
+
+    footer span.dev {
+      font-weight: 600;
+    }
+
+    /* تنسيق بيانات العطاء (رقم العطاء واسم العطاء) */
+    .tender-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin: 10px 0 6px;
+    }
+
+    .tender-meta label {
+      font-size: 14px;
+      margin-bottom: 2px;
+      display: block;
+      color: #2d3436;
+      font-weight: bold;
+    }
+
+    .tender-meta input {
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    /* تكبير وإبراز رقم واسم العطاء في النتائج */
+    #res-tender-number,
+    #res-tender-name {
+      font-weight: bold;
+      font-size: 15px;
+      color: #2d3436;
+    }
+
+    /* جعل أسماء الشركات والأسعار داخل جدول النتائج 13px وبولد */
+    #res-table-body td {
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    /* عرض قائمة المستبعدين بشكل واضح */
+    #res-excluded30 {
+      line-height: 1.7;
+      font-weight: bold;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>نظام المعادلة الوسطية لحساب الإحالة</h1>
+    <p>تطبيق تفاعلي لتطبيق تعليمات المعادلة الوسطية على عروض المكاتب الاستشارية</p>
+  </header>
+
+  <p style="text-align:center; font-weight:bold; font-size:14px; margin-top:-2px; color:#333;">
+    Developed by:  م. أماني إسماعيل الصمادي - دائرة العطاءات الحكومية (GTD)
+  </p>
+
+  <main>
+    <!-- إدخال البيانات -->
+    <section class="card">
+      <h2>بيانات العطاء</h2>
+      <small>
+        أدخل رقم العطاء واسم العطاء، ثم أدخل أسماء المكاتب وقيم <strong>السعر بعد التدقيق</strong> بالدينار الأردني، ثم اضغط
+        <strong>احسب المعادلة الوسطية</strong> لرؤية السعر الوسطي، حدود ±30%، معدل السعر، نطاق (10%) الأقل، والسعر الفائز بالإحالة.
+      </small>
+
+      <!-- رقم واسم العطاء -->
+      <div class="tender-meta">
+        <div>
+          <label for="tender-number">رقم العطاء</label>
+          <input type="text" id="tender-number" placeholder="مثال: 25/2024">
+        </div>
+        <div>
+          <label for="tender-name">اسم العطاء</label>
+          <input type="text" id="tender-name" placeholder="مثال: إعداد الدراسات والتصاميم لمشروع...">
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>الرقم</th>
+            <th>اسم المكتب / الشركة</th>
+            <th>السعر بعد التدقيق (دينار)</th>
+          </tr>
+        </thead>
+        <tbody id="bids-body"></tbody>
+      </table>
+
+      <div class="btn-row">
+        <button class="btn-secondary" type="button" onclick="addRow()">➕ إضافة صف</button>
+        <button class="btn-danger" type="button" onclick="removeRow()">➖ حذف آخر صف</button>
+        <button class="btn-primary" type="button" onclick="calculateMiddleAward()">✅ احسب المعادلة الوسطية</button>
+      </div>
+
+      <div id="message" class="alert" style="display:none;"></div>
+    </section>
+
+    <!-- عرض النتائج -->
+    <section class="card result-section">
+      <h2>نتائج تطبيق المعادلة الوسطية</h2>
+
+      <div id="results" style="display:none;">
+        <div class="result-grid">
+          <!-- معلومات العطاء -->
+          <div class="result-box">
+            <strong>معلومات العطاء</strong>
+            <div>رقم العطاء: <span id="res-tender-number"></span></div>
+            <div>اسم العطاء: <span id="res-tender-name"></span></div>
+          </div>
+
+          <div class="result-box">
+            <strong>عدد المناقصين</strong>
+            <span id="res-count"></span>
+          </div>
+
+          <div class="result-box">
+            <strong>السعر الوسطي (التقديم الوسط)</strong>
+            <div id="res-middle-name"></div>
+            <div>السعر: <span id="res-middle-price"></span> دينار</div>
+          </div>
+
+          <div class="result-box">
+            <strong>حدود ±30% من السعر الوسطي</strong>
+            <div>الحد الأعلى (+30%): <span id="res-upper30"></span></div>
+            <div>الحد الأدنى (−30%): <span id="res-lower30"></span></div>
+          </div>
+
+          <div class="result-box">
+            <strong>معدل السعر للعروض ضمن ±30%</strong>
+            <div>عدد العروض داخل ±30%: <span id="res-incomp-count"></span></div>
+            <div>معدل السعر: <span id="res-mean"></span> دينار</div>
+          </div>
+
+          <div class="result-box">
+            <strong>حد 10% الأقل من معدل السعر</strong>
+            <div>0.9 × المعدل = <span id="res-lower10"></span> دينار</div>
+            <small>السعر المساوي للمعدل غير مشمول ضمن هذه الحدود (تطبيقاً للبند 6).</small>
+          </div>
+
+          <!-- ✅ صندوق العروض المستبعدة ±30% -->
+          <div class="result-box">
+            <strong>العروض المستبعدة بناءً على حدود ±30%</strong>
+            <div id="res-excluded30"></div>
+          </div>
+        </div>
+
+        <h3 style="margin-top:18px;">تفاصيل العروض</h3>
+        <small>الأسعار مرتبة من الأعلى إلى الأدنى، مع بيان من بقي ضمن ±30%، والاستشاري الي تم استبعاده، والاستشاري الذي تم اختياره للإحالة.</small>
+
+        <table>
+          <thead>
+            <tr>
+              <th>الترتيب</th>
+              <th>اسم المكتب / الشركة</th>
+              <th>السعر بعد التدقيق</th>
+              <th>حالة العرض</th>
+            </tr>
+          </thead>
+          <tbody id="res-table-body"></tbody>
+        </table>
+
+        <!-- ✅ صندوق الإحالة النهائي (آخر شيء) -->
+        <div class="result-box highlight" style="margin-top:20px;">
+          <strong>قرار الإحالة النهائي</strong>
+          <div>المكتب / الشركة: <span id="res-selected-name"></span></div>
+          <div>السعر: <span id="res-selected-price"></span> دينار</div>
+          <div>سبب الاختيار: <span id="res-reason"></span></div>
+        </div>
+      </div>
+
+      <div id="no-results" class="alert" style="display:none;">
+        لم يتم بعد حساب المعادلة. يرجى إدخال البيانات ثم الضغط على زر
+        <strong>"احسب المعادلة الوسطية"</strong>.
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span style="font-size: 14px;">Developed by Eng. Amani Ismail Al-Smadi</span><br>
+    <span style="font-size: 13px;">
+      This web-based tool implements the <strong>middle price award formula</strong> used in the
+      Government Tenders Department (GTD) for evaluating consultancy bids.
+      It automates the official steps (middle price, &plusmn;30% range, 10% lower-than-mean band,
+      and final award selection) to improve transparency, fairness, and time efficiency as part of
+      Eng. Amani Al-Smadi's research on decision-support systems for enhancing integrity in public procurement.
+    </span>
+  </footer>
+
+  <script>
+    // إضافة صف جديد للجدول
+    function addRow(name = "", price = "") {
+      const tbody = document.getElementById("bids-body");
+      const row = document.createElement("tr");
+      const index = tbody.children.length + 1;
+
+      row.innerHTML = `
+        <td>${index}</td>
+        <td><input type="text" placeholder="اسم المكتب / الشركة" value="${name}"></td>
+        <td><input type="number" min="0" step="0.001" placeholder="0.000" value="${price}"></td>
+      `;
+      tbody.appendChild(row);
+    }
+
+    // حذف آخر صف
+    function removeRow() {
+      const tbody = document.getElementById("bids-body");
+      if (tbody.children.length > 0) {
+        tbody.removeChild(tbody.lastElementChild);
+      }
+      // إعادة ترقيم الصفوف
+      Array.from(tbody.children).forEach((tr, idx) => {
+        tr.children[0].textContent = idx + 1;
+      });
+    }
+
+    // إظهار رسالة تنبيه
+    function showMessage(text) {
+      const msg = document.getElementById("message");
+      msg.style.display = "block";
+      msg.textContent = text;
+    }
+
+    function clearMessage() {
+      const msg = document.getElementById("message");
+      msg.style.display = "none";
+      msg.textContent = "";
+    }
+
+    // الدالة الرئيسية لتطبيق المعادلة الوسطية
+    function calculateMiddleAward() {
+      clearMessage();
+
+      const tbody = document.getElementById("bids-body");
+      const rows = Array.from(tbody.querySelectorAll("tr"));
+
+      // قراءة رقم واسم العطاء
+      const tenderNumber = document.getElementById("tender-number").value.trim();
+      const tenderName   = document.getElementById("tender-name").value.trim();
+
+      const offers = [];
+
+      rows.forEach(row => {
+        const inputs = row.querySelectorAll("input");
+        const name = inputs[0].value.trim();
+        const price = parseFloat(inputs[1].value);
+
+        if (name !== "" && !isNaN(price) && price > 0) {
+          offers.push({ name, price });
+        }
+      });
+
+      if (offers.length < 2) {
+        showMessage("يجب إدخال عرضين على الأقل مع اسم المكتب والسعر بعد التدقيق.");
+        document.getElementById("results").style.display = "none";
+        document.getElementById("no-results").style.display = "block";
+        return;
+      }
+
+      // 1) ترتيب تنازلي حسب السعر
+      offers.sort((a, b) => b.price - a.price);
+      const n = offers.length;
+
+      // 2) تحديد السعر الوسطي بحسب التقديم الوسط / الوسط الثاني الأقل
+      const middleIndex = Math.floor(n / 2);
+      const middleOffer = offers[middleIndex];
+      const middlePrice = middleOffer.price;
+
+      const upper30 = middlePrice * 1.3;
+      const lower30 = middlePrice * 0.7;
+
+      // 3) العروض ضمن ±30% من السعر الوسطي
+      const inComp = offers.filter(o => o.price >= lower30 && o.price <= upper30);
+
+      // حالة نادرة: ولا عرض ضمن ±30% → الإحالة على أقل سعر من الجميع
+      if (inComp.length === 0) {
+        const selected = offers.slice().sort((a, b) => a.price - b.price)[0];
+        fillResults(
+          tenderNumber,
+          tenderName,
+          offers,
+          n,
+          middleOffer,
+          middlePrice,
+          upper30,
+          lower30,
+          [],
+          null,
+          null,
+          selected,
+          "لم يدخل أي عرض ضمن حدود ±30% من السعر الوسطي؛ تمت الإحالة على أقل الأسعار المقدمة."
+        );
+        return;
+      }
+
+      // 4) معدل السعر للعروض ضمن ±30%
+      const meanPrice =
+        inComp.reduce((sum, o) => sum + o.price, 0) / inComp.length;
+
+      // 5) حد 10% الأقل من معدل السعر
+      const lower10 = meanPrice * 0.90;
+
+      // نطاق 10%-: من lower10 إلى أقل من meanPrice (مع استبعاد المعدل نفسه)
+      const band = inComp.filter(o => o.price >= lower10 && o.price < meanPrice);
+
+      let selected;
+      let reason;
+
+      if (band.length > 0) {
+        // يوجد أسعار ضمن نطاق 10%- → نأخذ أقل سعر منها
+        selected = band.slice().sort((a, b) => a.price - b.price)[0];
+        reason =
+          "الإحالة على أقل سعر يقع ضمن حدود 10% الأقل من معدل السعر (تطبيقاً للبند 5 مع البند 6).";
+      } else {
+        // لا يوجد أي سعر ضمن 10%- → الإحالة على أقل سعر من جميع العروض
+        selected = offers.slice().sort((a, b) => a.price - b.price)[0];
+        reason =
+          "لم يوجد أي سعر ضمن حدود 10% الأقل من معدل السعر؛ تمت الإحالة على السعر الأدنى مباشرة بعد حدود 10% الأقل حتى لو كان من العروض المستبعدة (تطبيقاً للشطر الثاني من البند 5).";
+      }
+
+      fillResults(
+        tenderNumber,
+        tenderName,
+        offers,
+        n,
+        middleOffer,
+        middlePrice,
+        upper30,
+        lower30,
+        inComp,
+        meanPrice,
+        lower10,
+        selected,
+        reason
+      );
+    }
+
+    // تعبئة النتائج في الواجهة
+    function fillResults(
+      tenderNumber,
+      tenderName,
+      offers,
+      n,
+      middleOffer,
+      middlePrice,
+      upper30,
+      lower30,
+      inComp,
+      meanPrice,
+      lower10,
+      selected,
+      reason
+    ) {
+      // تعبئة معلومات العطاء
+      document.getElementById("res-tender-number").textContent = tenderNumber !== "" ? tenderNumber : "—";
+      document.getElementById("res-tender-name").textContent   = tenderName !== "" ? tenderName : "—";
+
+      document.getElementById("res-count").textContent = n.toString();
+      document.getElementById("res-middle-name").textContent = middleOffer.name;
+      document.getElementById("res-middle-price").textContent = middlePrice.toFixed(3);
+      document.getElementById("res-upper30").textContent = upper30.toFixed(3);
+      document.getElementById("res-lower30").textContent = lower30.toFixed(3);
+      document.getElementById("res-incomp-count").textContent = inComp ? inComp.length.toString() : "0";
+
+      if (meanPrice !== null && meanPrice !== undefined) {
+        document.getElementById("res-mean").textContent = meanPrice.toFixed(3);
+        document.getElementById("res-lower10").textContent = lower10.toFixed(3);
+      } else {
+        document.getElementById("res-mean").textContent = "—";
+        document.getElementById("res-lower10").textContent = "—";
+      }
+
+      document.getElementById("res-selected-name").textContent = selected.name;
+      document.getElementById("res-selected-price").textContent = selected.price.toFixed(3);
+      document.getElementById("res-reason").textContent = reason;
+
+      // ✅ تعبئة صندوق المستبعدين ±30%
+      const excluded30 = offers.filter(o => o.price < lower30 || o.price > upper30);
+      const excludedDiv = document.getElementById("res-excluded30");
+
+      if (excluded30.length === 0) {
+        excludedDiv.textContent = "لا يوجد عروض مستبعدة ضمن حدود ±30%.";
+      } else {
+        excludedDiv.innerHTML = excluded30
+          .map(o => `${o.name} — ${o.price.toFixed(3)} دينار`)
+          .join("<br>");
+      }
+
+      // تعبئة جدول التفاصيل
+      const resBody = document.getElementById("res-table-body");
+      resBody.innerHTML = "";
+
+      offers.forEach((o, idx) => {
+        const tr = document.createElement("tr");
+
+        const in30 = o.price >= lower30 && o.price <= upper30;
+        const status = in30 ? "داخل ±30%" : "خارج ±30%";
+
+        const badgeClass = in30 ? "badge-green" : "badge-red";
+        let extraBadge = "";
+
+        if (o.name === selected.name && o.price === selected.price) {
+          extraBadge = '<span class="badge badge-green">✓ الإحالة</span>';
+        }
+
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${o.name}</td>
+          <td>${o.price.toFixed(3)}</td>
+          <td>
+            <span class="badge ${badgeClass}">${status}</span>
+            ${extraBadge}
+          </td>
+        `;
+        resBody.appendChild(tr);
+      });
+
+      document.getElementById("results").style.display = "block";
+      document.getElementById("no-results").style.display = "none";
+    }
+
+    // عند فتح الصفحة لأول مرة نضيف 4 صفوف فارغة جاهزة للإدخال
+    window.addEventListener("load", () => {
+      addRow();
+      addRow();
+      addRow();
+      addRow();
+      document.getElementById("no-results").style.display = "block";
+    });
+  </script>
+</body>
+</html>
